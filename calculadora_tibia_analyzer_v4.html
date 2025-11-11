@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Calculadora Tibia Coin + Analyzer</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: url('tibia.png') no-repeat center center fixed;
+    background-size: cover;
+    color: #f5f5f5;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: -1;
+  }
+  h1 { color: #ffd700; }
+  .main-grid {
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 1000px;
+  }
+  .container, .analyzer-box {
+    background: #1b1b1b;
+    padding: 2rem;
+    border-radius: 10px;
+    max-width: 480px;
+    width: 100%;
+    box-shadow: 0 0 10px #000;
+  }
+  label { display: block; margin-top: 1rem; }
+  input, textarea {
+    width: 100%;
+    padding: 0.5rem;
+    border-radius: 5px;
+    border: none;
+    margin-top: 0.3rem;
+    background: #2b2b2b;
+    color: #fff;
+  }
+  textarea { height: 160px; resize: none; }
+  .buttons { display:flex; gap:6px; justify-content:space-between; margin-top:8px; }
+  button {
+    margin-top: 1rem;
+    width: 32%;
+    padding: 0.6rem;
+    border: none;
+    background-color: #ffd700;
+    color: #000;
+    font-weight: bold;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  button:hover { background-color: #ffcc00; }
+  .resultado {
+    margin-top: 1.5rem;
+    background: #262626;
+    padding: 1rem;
+    border-radius: 8px;
+    text-align: left;
+    max-height: 420px;
+    overflow:auto;
+  }
+  .destaque { color: #003cff; }
+  .gold { color: #ffd700; }
+  .coin { color: #ffa500; }
+  .real { color: #00ff2a; }
+  h2 { color: #ffd700; text-align: center; }
+  .small { color:#aaa; font-size:0.9em; }
+</style>
+</head>
+<body>
+  <h1>Calculadora Tibia Coin + Analyzer</h1>
+  <div class="main-grid">
+    <div class="container">
+      <h2>Calculadora</h2>
+      <label>Valor da Tibia Coin in-game (em gold):</label>
+      <input type="number" id="coinValue" placeholder="Ex: 6000" />
+
+      <label>Profit por hora (em gold):</label>
+      <input type="number" id="profitHour" placeholder="Ex: 6000000" />
+
+      <label>Valor de 25 Tibia Coins (em R$):</label>
+      <input type="number" step="0.01" id="realValue" placeholder="Ex: 2.08" />
+
+      <label>Tempo de hunt (em horas):</label>
+      <input type="number" id="hours" placeholder="Ex: 3" />
+
+      <button onclick="calcular()">Calcular</button>
+
+      <div id="resultado" class="resultado"></div>
+    </div>
+
+    <div class="analyzer-box">
+      <h2>Analyzer Tracker</h2>
+      <textarea id="analyzerInput" placeholder="Cole aqui o texto do Analyzer"></textarea>
+      <div class="buttons">
+        <button onclick="startHunt()">Start Hunt</button>
+        <button onclick="addAnalyzer()">Add Analyzer</button>
+        <button onclick="endHunt()">End Hunt</button>
+      </div>
+      <div id="analyzerOutput" class="resultado"></div>
+    </div>
+  </div>
+
+<script>
+/* --- helpers --- */
+function parseNumberFromText(s) {
+  if (!s || typeof s !== 'string') return 0;
+  const cleaned = s.replace(/[^\d-]/g, '');
+  const n = parseInt(cleaned, 10);
+  return isNaN(n) ? 0 : n;
+}
+
+function sessionStrToMinutes(sessionStr) {
+  if (!sessionStr || typeof sessionStr !== 'string') return 0;
+  const m = sessionStr.match(/(\d+):(\d{1,2})/);
+  if (!m) return 0;
+  const h = parseInt(m[1], 10), mm = parseInt(m[2], 10);
+  if (isNaN(h) || isNaN(mm)) return 0;
+  return h * 60 + mm;
+}
+
+function minutesToHHMM(mins) {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + 'h';
+}
+
+/* --- core --- */
+let analyzers = [];
+
+function calcular() {
+  const coinValue = parseFloat(document.getElementById("coinValue").value);
+  const profitHour = parseFloat(document.getElementById("profitHour").value);
+  const realValue = parseFloat(document.getElementById("realValue").value);
+  const hours = parseFloat(document.getElementById("hours").value);
+
+  if (!coinValue || !profitHour || !realValue || !hours) {
+    document.getElementById("resultado").innerHTML = "Por favor, preencha todos os campos.";
+    return;
+  }
+
+  const totalGold = profitHour * hours;
+  const totalCoins = totalGold / coinValue;
+  const pacotes = totalCoins / 25;
+  const valorReais = pacotes * realValue;
+
+  document.getElementById("resultado").innerHTML =
+    `Se você caçar por <b><span class="destaque">${hours}</span></b> horas fazendo <b><span class="real">${profitHour.toLocaleString()}</span></b> de profit<br>` +
+    `você vai farmar <b><span class="coin">${totalCoins.toFixed(2)}</span></b> Tibia Coins<br>` +
+    `Convertendo em R$: <b><span class="gold">${valorReais.toFixed(2)}</span></b>`;
+}
+
+function startHunt() {
+  analyzers = [];
+  document.getElementById("analyzerOutput").innerHTML = "<b>Novo hunt iniciado!</b>";
+}
+
+function addAnalyzer() {
+  const text = document.getElementById("analyzerInput").value;
+  if (!text || !text.trim()) return;
+
+  const lines = text.split(/\r?\n/);
+  let sessionStr = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/From/i.test(line)) continue;
+    const m = line.match(/Session:\s*([0-9]{1,2}:[0-9]{2})h/i);
+    if (m) sessionStr = m[1];
+  }
+
+  if (!sessionStr) {
+    const all = [...text.matchAll(/Session:\s*([0-9]{1,2}:[0-9]{2})h/ig)];
+    if (all.length) sessionStr = all[all.length - 1][1];
+  }
+
+  const lootMatch = text.match(/^\s*Loot:\s*([\d.,-]+)/im);
+  const suppliesMatch = text.match(/^\s*Supplies:\s*([\d.,-]+)/im);
+  const balanceMatch = text.match(/^\s*Balance:\s*([\d.,-]+)/im);
+
+  const loot = lootMatch ? parseNumberFromText(lootMatch[1]) : 0;
+  const supplies = suppliesMatch ? parseNumberFromText(suppliesMatch[1]) : 0;
+  const balance = balanceMatch ? parseNumberFromText(balanceMatch[1]) : 0;
+
+  const analyzer = {
+    sessionStr: sessionStr ? sessionStr + 'h' : '00:00h',
+    sessionMinutes: sessionStr ? sessionStrToMinutes(sessionStr) : 0,
+    loot: loot,
+    supplies: supplies,
+    balance: balance
+  };
+
+  analyzers.push(analyzer);
+  document.getElementById("analyzerInput").value = "";
+  renderAnalyzers();
+}
+
+function renderAnalyzers() {
+  const output = document.getElementById("analyzerOutput");
+  if (!analyzers.length) {
+    output.innerHTML = "Nenhum analyzer adicionado.";
+    return;
+  }
+
+  let html = "<b>Analyzers adicionados:</b><br><br>";
+  analyzers.forEach((a, i) => {
+    html += `
+      <div style="background:#222;border-radius:6px;padding:10px;margin-bottom:8px;box-shadow:0 0 6px #000;">
+        <b>[${i+1}]</b> <span style="color:#aaa;">(${a.sessionStr})</span><br>
+        Loot: <b><span class="gold">${a.loot.toLocaleString()}</span></b> |
+        Supplies: <b><span class="coin">${a.supplies.toLocaleString()}</span></b> |
+        Balance: <b><span class="real">${a.balance.toLocaleString()}</span></b>
+      </div>`;
+  });
+  html += `<br><b>Total de analyzers:</b> ${analyzers.length}`;
+  output.innerHTML = html;
+}
+
+function endHunt() {
+  const output = document.getElementById("analyzerOutput");
+  if (!analyzers.length) {
+    output.innerHTML = "Nenhum analyzer adicionado.";
+    return;
+  }
+
+  const totals = analyzers.reduce((acc, a) => {
+    acc.loot += a.loot;
+    acc.supplies += a.supplies;
+    acc.balance += a.balance;
+    acc.sessionMinutes += a.sessionMinutes || 0;
+    return acc;
+  }, { loot:0, supplies:0, balance:0, sessionMinutes:0 });
+
+  let html = `
+    <h3 style="color:#ffd700;">=== Resumo Final ===</h3>
+    <b>Total de analyzers:</b> ${analyzers.length}<br>
+    Tempo total de hunt: <b>${minutesToHHMM(totals.sessionMinutes)}</b><br><br>
+    Loot total: <b><span class="gold">${totals.loot.toLocaleString()}</span></b><br>
+    Supplies total: <b><span class="coin">${totals.supplies.toLocaleString()}</span></b><br>
+    Balance total: <b><span class="real">${totals.balance.toLocaleString()}</span></b><br><br>
+    <b>Analyzers detalhados:</b><br><br>
+  `;
+
+  analyzers.forEach((a,i) => {
+    html += `
+      <div style="background:#222;border-radius:6px;padding:10px;margin-bottom:8px;box-shadow:0 0 6px #000;">
+        <b>[${i+1}]</b> <span style="color:#aaa;">(${a.sessionStr})</span><br>
+        Loot: <b><span class="gold">${a.loot.toLocaleString()}</span></b> |
+        Supplies: <b><span class="coin">${a.supplies.toLocaleString()}</span></b> |
+        Balance: <b><span class="real">${a.balance.toLocaleString()}</span></b>
+      </div>`;
+  });
+
+  output.innerHTML = html;
+}
+</script>
+</body>
+</html>
